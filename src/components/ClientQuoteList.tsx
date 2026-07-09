@@ -4,6 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import type { Quote } from "@/lib/quotes";
 import QuoteList from "@/components/QuoteList";
 
+async function fetchQuotes(): Promise<Quote[]> {
+  const response = await fetch("/api/quotes");
+
+  if (!response.ok) {
+    throw new Error("Request failed");
+  }
+
+  return response.json();
+}
+
 export default function ClientQuoteList() {
   const [quotes, setQuotes] = useState<Quote[]>([]);
   const [loading, setLoading] = useState(true);
@@ -14,13 +24,7 @@ export default function ClientQuoteList() {
     setError(null);
 
     try {
-      const response = await fetch("/api/quotes");
-
-      if (!response.ok) {
-        throw new Error("Request failed");
-      }
-
-      const data: Quote[] = await response.json();
+      const data = await fetchQuotes();
       setQuotes(data);
     } catch {
       setError("Could not load quotes. Try again.");
@@ -31,15 +35,40 @@ export default function ClientQuoteList() {
   }, []);
 
   useEffect(() => {
-    loadQuotes();
+    let cancelled = false;
+
+    async function loadInitialQuotes() {
+      try {
+        const data = await fetchQuotes();
+
+        if (!cancelled) {
+          setQuotes(data);
+          setError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setError("Could not load quotes. Try again.");
+          setQuotes([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadInitialQuotes();
 
     function handleQuotesUpdated() {
-      loadQuotes();
+      void loadInitialQuotes();
     }
 
     window.addEventListener("quotes-updated", handleQuotesUpdated);
-    return () => window.removeEventListener("quotes-updated", handleQuotesUpdated);
-  }, [loadQuotes]);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("quotes-updated", handleQuotesUpdated);
+    };
+  }, []);
 
   return (
     <section className="space-y-4">
