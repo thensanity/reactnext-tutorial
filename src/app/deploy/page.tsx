@@ -8,27 +8,28 @@ export const metadata: Metadata = {
 
 const steps = [
   {
-    title: "1. Create a Neon Postgres database",
+    title: "1. Get Supabase connection strings",
     commands: [],
-    note: "SQLite does not work on Vercel. Create a free database at neon.tech → copy the pooled connection string.",
+    note: "Supabase dashboard → Connect → copy Transaction pooler (port 6543) and Session/Direct (port 5432).",
   },
   {
     title: "2. Add env vars in Vercel",
     commands: [
-      "DATABASE_URL=postgresql://...@...-pooler...neon.tech/neondb?sslmode=require",
+      "DATABASE_URL=...pooler...:6543/postgres?pgbouncer=true",
+      "DIRECT_URL=...pooler...:5432/postgres",
       "AUTH_SECRET=a-long-random-secret",
     ],
-    note: "Vercel project → Settings → Environment Variables → add both for Production (and Preview). Then Redeploy.",
+    note: "Vercel → Settings → Environment Variables → Production + Preview. Then Redeploy.",
   },
   {
-    title: "3. Push schema on deploy",
+    title: "3. Same vars locally",
+    commands: [".env", "npx prisma db push", "npx prisma db seed"],
+    note: "Put the same three values in local .env, push the schema, optionally seed quotes.",
+  },
+  {
+    title: "4. Deploy creates tables",
     commands: ["npm run build"],
-    note: "Build runs prisma db push, so tables are created automatically when DATABASE_URL is set.",
-  },
-  {
-    title: "4. Optional: seed production",
-    commands: ["npx prisma db seed"],
-    note: "Run locally with your Neon DATABASE_URL in .env if you want starter quotes in production.",
+    note: "Build runs prisma db push using DIRECT_URL, then Next.js build. App queries use DATABASE_URL.",
   },
 ];
 
@@ -41,18 +42,18 @@ export default function DeployPage() {
         </p>
         <h1 className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">Ship it to production</h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          Vercel hosts your Next.js app. A hosted Postgres database (Neon) stores your data.
+          Vercel hosts the app. Supabase Postgres stores your data.
         </p>
       </div>
 
       <div className="rounded-2xl border border-amber-200 bg-amber-50 px-6 py-4 dark:border-amber-900 dark:bg-amber-950">
         <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Why not SQLite on Vercel?
+          Why two database URLs?
         </p>
         <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-          Serverless functions have an ephemeral filesystem. A local{" "}
-          <code className="rounded bg-amber-100 px-1.5 py-0.5 dark:bg-amber-900">.db</code> file
-          disappears between requests. Use Neon, Supabase, or Vercel Postgres instead.
+          On Vercel, use the <strong>pooler (6543)</strong> for app queries so connections do not
+          exhaust. Use the <strong>direct/session (5432)</strong> URL for{" "}
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 dark:bg-amber-900">prisma db push</code>.
         </p>
       </div>
 
@@ -75,7 +76,7 @@ export default function DeployPage() {
         <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
           <li>React components with state (Counter, TodoList)</li>
           <li>Multi-page routing (About, Contact, 404)</li>
-          <li>Prisma + Postgres (Neon on Vercel)</li>
+          <li>Prisma + Supabase Postgres on Vercel</li>
           <li>Auth, Server Actions, Zod validation</li>
           <li>Tests + GitHub Actions CI</li>
         </ul>

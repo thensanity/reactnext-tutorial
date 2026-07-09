@@ -25,7 +25,8 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
         env:
-          DATABASE_URL: postgresql://user:pass@localhost:5432/ci?sslmode=disable
+          DATABASE_URL: postgresql://user:pass@localhost:6543/ci?pgbouncer=true
+          DIRECT_URL: postgresql://user:pass@localhost:5432/ci
           AUTH_SECRET: ci-test-secret-not-for-production
 
       - name: Lint
@@ -37,5 +38,6 @@ jobs:
       - name: Build
         run: npx prisma generate && next build
         env:
-          DATABASE_URL: postgresql://user:pass@localhost:5432/ci?sslmode=disable
+          DATABASE_URL: postgresql://user:pass@localhost:6543/ci?pgbouncer=true
+          DIRECT_URL: postgresql://user:pass@localhost:5432/ci
           AUTH_SECRET: ci-test-secret-not-for-production
