@@ -8,19 +8,27 @@ export const metadata: Metadata = {
 
 const steps = [
   {
-    title: "1. Test a production build locally",
-    commands: ["npm run build", "npm run start"],
-    note: "Opens on http://localhost:3000 — this is how your app runs in production.",
-  },
-  {
-    title: "2. Push code to GitHub",
-    commands: ["git add .", 'git commit -m "Ready to deploy"', "git push"],
-    note: "Vercel deploys from a Git repository. Create a repo on GitHub if you have not yet.",
-  },
-  {
-    title: "3. Deploy on Vercel",
+    title: "1. Create a Neon Postgres database",
     commands: [],
-    note: "Go to vercel.com → New Project → Import your GitHub repo → Deploy. Vercel auto-detects Next.js.",
+    note: "SQLite does not work on Vercel. Create a free database at neon.tech → copy the pooled connection string.",
+  },
+  {
+    title: "2. Add env vars in Vercel",
+    commands: [
+      "DATABASE_URL=postgresql://...@...-pooler...neon.tech/neondb?sslmode=require",
+      "AUTH_SECRET=a-long-random-secret",
+    ],
+    note: "Vercel project → Settings → Environment Variables → add both for Production (and Preview). Then Redeploy.",
+  },
+  {
+    title: "3. Push schema on deploy",
+    commands: ["npm run build"],
+    note: "Build runs prisma db push, so tables are created automatically when DATABASE_URL is set.",
+  },
+  {
+    title: "4. Optional: seed production",
+    commands: ["npx prisma db seed"],
+    note: "Run locally with your Neon DATABASE_URL in .env if you want starter quotes in production.",
   },
 ];
 
@@ -33,17 +41,18 @@ export default function DeployPage() {
         </p>
         <h1 className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">Ship it to production</h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          Your project already builds successfully. These are the steps to go live.
+          Vercel hosts your Next.js app. A hosted Postgres database (Neon) stores your data.
         </p>
       </div>
 
-      <div className="rounded-2xl border border-green-200 bg-green-50 px-6 py-4 dark:border-green-900 dark:bg-green-950">
-        <p className="text-sm font-medium text-green-800 dark:text-green-300">
-          Build status: passing
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-6 py-4 dark:border-amber-900 dark:bg-amber-950">
+        <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
+          Why not SQLite on Vercel?
         </p>
-        <p className="mt-1 text-sm text-green-700 dark:text-green-400">
-          <code className="rounded bg-green-100 px-1.5 py-0.5 dark:bg-green-900">npm run build</code>{" "}
-          completed with no errors.
+        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+          Serverless functions have an ephemeral filesystem. A local{" "}
+          <code className="rounded bg-amber-100 px-1.5 py-0.5 dark:bg-amber-900">.db</code> file
+          disappears between requests. Use Neon, Supabase, or Vercel Postgres instead.
         </p>
       </div>
 
@@ -66,9 +75,9 @@ export default function DeployPage() {
         <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
           <li>React components with state (Counter, TodoList)</li>
           <li>Multi-page routing (About, Contact, 404)</li>
-          <li>Server + client data fetching (Quotes)</li>
-          <li>Dynamic routes (/quotes/[id])</li>
-          <li>API routes (GET + POST /api/quotes)</li>
+          <li>Prisma + Postgres (Neon on Vercel)</li>
+          <li>Auth, Server Actions, Zod validation</li>
+          <li>Tests + GitHub Actions CI</li>
         </ul>
       </section>
 
