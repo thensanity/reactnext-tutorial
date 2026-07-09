@@ -9,7 +9,7 @@ export default function Home() {
           React + Next.js Tutorial
         </h1>
         <p className="max-w-md text-zinc-600 dark:text-zinc-400">
-          Exercises 1–3 here. <strong>/quotes</strong> for 4–7. <strong>/deploy</strong> for Exercise 8.
+          Exercises 1–3 here. <strong>/quotes</strong> for 4–12. <strong>/learn</strong> for Phase 13 (tests + CI).
         </p>
       </div>
 

@@ -1,72 +1,91 @@
 "use client";
 
-import { FormEvent, useState } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useActionState, useEffect, useRef } from "react";
+import { createQuoteAction } from "@/app/quotes/actions";
+import { initialCreateQuoteState } from "@/app/quotes/quote-form-state";
 
-export default function AddQuoteForm() {
-  const router = useRouter();
-  const [text, setText] = useState("");
-  const [author, setAuthor] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+type AddQuoteFormProps = {
+  isLoggedIn: boolean;
+};
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSubmitting(true);
-    setMessage(null);
-    setError(null);
+export default function AddQuoteForm({ isLoggedIn }: AddQuoteFormProps) {
+  const [state, formAction, pending] = useActionState(
+    createQuoteAction,
+    initialCreateQuoteState,
+  );
+  const formRef = useRef<HTMLFormElement>(null);
+  const message = state?.message ?? null;
+  const error = state?.error ?? null;
+  const fieldErrors = state?.fields ?? {};
 
-    try {
-      const response = await fetch("/api/quotes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, author }),
-      });
+  useEffect(() => {
+    if (!message) return;
 
-      const data = await response.json();
+    formRef.current?.reset();
+    window.dispatchEvent(new Event("quotes-updated"));
+  }, [message]);
 
-      if (!response.ok) {
-        throw new Error(data.error ?? "Failed to add quote");
-      }
-
-      setText("");
-      setAuthor("");
-      setMessage("Quote added! Click it in the list below to open its page.");
-      router.refresh();
-      window.dispatchEvent(new Event("quotes-updated"));
-    } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : "Something went wrong.",
-      );
-    } finally {
-      setSubmitting(false);
-    }
+  if (!isLoggedIn) {
+    return (
+      <section className="space-y-3 rounded-2xl border border-dashed border-zinc-300 bg-white p-8 dark:border-zinc-700 dark:bg-zinc-900">
+        <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
+          Phase 12: Authentication
+        </p>
+        <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-400">
+          Sign in to add quotes. The Server Action also checks auth — UI alone is not enough.
+        </p>
+        <div className="flex gap-3">
+          <Link
+            href="/login"
+            className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            Sign in
+          </Link>
+          <Link
+            href="/register"
+            className="rounded-full border border-zinc-300 px-5 py-2 text-sm font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            Register
+          </Link>
+        </div>
+      </section>
+    );
   }
 
   return (
     <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-        Exercise 7: Forms + POST
+        Phase 12: Auth + Server Actions
       </p>
       <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-        Submit a new quote to{" "}
-        <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">POST /api/quotes</code>.
+        Only signed-in users can create quotes. Ownership is stored as{" "}
+        <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">userId</code>.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form ref={formRef} action={formAction} className="space-y-4" noValidate>
         <div className="space-y-2">
           <label htmlFor="quote-text" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
             Quote
           </label>
           <textarea
             id="quote-text"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
+            name="text"
             placeholder="Write your quote..."
             rows={3}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-4 py-2 text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+            aria-invalid={Boolean(fieldErrors.text)}
+            aria-describedby={fieldErrors.text ? "quote-text-error" : undefined}
+            className={`w-full rounded-lg border bg-white px-4 py-2 text-zinc-900 outline-none focus:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 ${
+              fieldErrors.text
+                ? "border-red-500 dark:border-red-500"
+                : "border-zinc-300 dark:border-zinc-700"
+            }`}
           />
+          {fieldErrors.text && (
+            <p id="quote-text-error" className="text-sm text-red-600 dark:text-red-400">
+              {fieldErrors.text}
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -75,27 +94,39 @@ export default function AddQuoteForm() {
           </label>
           <input
             id="quote-author"
+            name="author"
             type="text"
-            value={author}
-            onChange={(event) => setAuthor(event.target.value)}
             placeholder="Who said it?"
-            className="w-full rounded-lg border border-zinc-300 bg-white px-4 py-2 text-zinc-900 outline-none focus:border-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+            aria-invalid={Boolean(fieldErrors.author)}
+            aria-describedby={fieldErrors.author ? "quote-author-error" : undefined}
+            className={`w-full rounded-lg border bg-white px-4 py-2 text-zinc-900 outline-none focus:border-zinc-500 dark:bg-zinc-950 dark:text-zinc-50 ${
+              fieldErrors.author
+                ? "border-red-500 dark:border-red-500"
+                : "border-zinc-300 dark:border-zinc-700"
+            }`}
           />
+          {fieldErrors.author && (
+            <p id="quote-author-error" className="text-sm text-red-600 dark:text-red-400">
+              {fieldErrors.author}
+            </p>
+          )}
         </div>
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={pending}
           className="rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
         >
-          {submitting ? "Submitting..." : "Add quote"}
+          {pending ? "Submitting..." : "Add quote"}
         </button>
       </form>
 
       {message && (
         <p className="text-sm text-green-600 dark:text-green-400">{message}</p>
       )}
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && !Object.keys(fieldErrors).length && (
+        <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+      )}
     </section>
   );
 }

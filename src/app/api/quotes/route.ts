@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
+import { getSessionUser } from "@/lib/auth";
 import { addQuote, getQuotes } from "@/lib/quotes";
+import {
+  createQuoteSchema,
+  formatZodErrors,
+} from "@/lib/validations/quote";
 
 export async function GET() {
   const quotes = await getQuotes();
@@ -7,17 +12,32 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json();
-  const text = typeof body.text === "string" ? body.text.trim() : "";
-  const author = typeof body.author === "string" ? body.author.trim() : "";
+  const user = await getSessionUser();
 
-  if (!text || !author) {
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
+  }
+
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
+  }
+
+  const parsed = createQuoteSchema.safeParse(body);
+
+  if (!parsed.success) {
     return NextResponse.json(
-      { error: "Both quote text and author are required." },
+      {
+        error: "Validation failed.",
+        fields: formatZodErrors(parsed.error),
+      },
       { status: 400 },
     );
   }
 
-  const quote = await addQuote({ text, author });
+  const quote = await addQuote({ ...parsed.data, userId: user.id });
   return NextResponse.json(quote, { status: 201 });
 }

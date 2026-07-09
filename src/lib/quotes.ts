@@ -2,40 +2,54 @@ export type Quote = {
   id: number;
   text: string;
   author: string;
+  userId: number | null;
 };
 
-const quotes: Quote[] = [
-  { id: 1, text: "The only way to do great work is to love what you do.", author: "Steve Jobs" },
-  { id: 2, text: "Simplicity is the ultimate sophistication.", author: "Leonardo da Vinci" },
-  { id: 3, text: "Code is like humor. When you have to explain it, it's bad.", author: "Cory House" },
-  { id: 4, text: "First, solve the problem. Then, write the code.", author: "John Johnson" },
-  { id: 5, text: "React makes it painless to create interactive UIs.", author: "React docs" },
-  { id: 6, text: "The best way to predict the future is to invent it.", author: "Alan Kay" },
-];
-
 export async function getQuotes(): Promise<Quote[]> {
-  // Simulate network delay so loading states are easier to demo later
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  return quotes;
+  const { prisma } = await import("@/lib/prisma");
+
+  return prisma.quote.findMany({
+    orderBy: { id: "asc" },
+    select: { id: true, text: true, author: true, userId: true },
+  });
 }
 
 export async function getQuoteById(id: number): Promise<Quote | undefined> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  return quotes.find((quote) => quote.id === id);
+  const { prisma } = await import("@/lib/prisma");
+
+  const quote = await prisma.quote.findUnique({
+    where: { id },
+    select: { id: true, text: true, author: true, userId: true },
+  });
+
+  return quote ?? undefined;
 }
 
 export async function addQuote(input: {
   text: string;
   author: string;
+  userId: number;
 }): Promise<Quote> {
-  await new Promise((resolve) => setTimeout(resolve, 300));
+  const { prisma } = await import("@/lib/prisma");
 
-  const quote: Quote = {
-    id: Date.now(),
-    text: input.text,
-    author: input.author,
-  };
+  return prisma.quote.create({
+    data: input,
+    select: { id: true, text: true, author: true, userId: true },
+  });
+}
 
-  quotes.push(quote);
-  return quote;
+export async function deleteQuote(id: number, userId: number): Promise<boolean> {
+  const { prisma } = await import("@/lib/prisma");
+
+  const quote = await prisma.quote.findUnique({
+    where: { id },
+    select: { userId: true },
+  });
+
+  if (!quote || quote.userId !== userId) {
+    return false;
+  }
+
+  await prisma.quote.delete({ where: { id } });
+  return true;
 }
