@@ -3,33 +3,30 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Deploy | ReactNext Tutorial",
-  description: "Build and deploy your Next.js app to production",
+  description: "Local full-stack setup: Next.js + FastAPI",
 };
 
 const steps = [
   {
-    title: "1. Get Supabase connection strings",
-    commands: [],
-    note: "Supabase dashboard → Connect → copy Transaction pooler (port 6543) and Session/Direct (port 5432).",
-  },
-  {
-    title: "2. Add env vars in Vercel",
+    title: "1. Start FastAPI (Python)",
     commands: [
-      "DATABASE_URL=...pooler...:6543/postgres?pgbouncer=true",
-      "DIRECT_URL=...pooler...:5432/postgres",
-      "AUTH_SECRET=a-long-random-secret",
+      "cd backend",
+      "py -m venv .venv",
+      ".\\.venv\\Scripts\\Activate.ps1",
+      "pip install -r requirements.txt",
+      "uvicorn app.main:app --reload --port 8000",
     ],
-    note: "Vercel → Settings → Environment Variables → Production + Preview. Then Redeploy.",
+    note: "Open http://localhost:8000/docs to explore the API.",
   },
   {
-    title: "3. Same vars locally",
-    commands: [".env", "npx prisma db push", "npx prisma db seed"],
-    note: "Put the same three values in local .env, push the schema, optionally seed quotes.",
+    title: "2. Start Next.js (frontend)",
+    commands: ["npm run dev"],
+    note: "Frontend calls NEXT_PUBLIC_API_URL (default http://localhost:8000).",
   },
   {
-    title: "4. Deploy creates tables",
-    commands: ["npm run build"],
-    note: "Build runs prisma db push using DIRECT_URL, then Next.js build. App queries use DATABASE_URL.",
+    title: "3. Learn the split",
+    commands: [],
+    note: "UI/routing lives in src/. Auth + quotes + DB live in backend/app/. This is how many production apps are structured.",
   },
 ];
 
@@ -38,22 +35,13 @@ export default function DeployPage() {
     <main className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-2xl flex-col gap-10 px-6 py-12">
       <div className="space-y-3">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Exercise 8: Deploy
+          Local full-stack
         </p>
-        <h1 className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">Ship it to production</h1>
+        <h1 className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">
+          Run frontend + backend
+        </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          Vercel hosts the app. Supabase Postgres stores your data.
-        </p>
-      </div>
-
-      <div className="rounded-2xl border border-amber-200 bg-amber-50 px-6 py-4 dark:border-amber-900 dark:bg-amber-950">
-        <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
-          Why two database URLs?
-        </p>
-        <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-          On Vercel, use the <strong>pooler (6543)</strong> for app queries so connections do not
-          exhaust. Use the <strong>direct/session (5432)</strong> URL for{" "}
-          <code className="rounded bg-amber-100 px-1.5 py-0.5 dark:bg-amber-900">prisma db push</code>.
+          For this tutorial phase, we run both locally so you can learn each side clearly.
         </p>
       </div>
 
@@ -71,22 +59,11 @@ export default function DeployPage() {
         ))}
       </div>
 
-      <section className="space-y-3 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">What you built</h2>
-        <ul className="space-y-2 text-sm text-zinc-600 dark:text-zinc-400">
-          <li>React components with state (Counter, TodoList)</li>
-          <li>Multi-page routing (About, Contact, 404)</li>
-          <li>Prisma + Supabase Postgres on Vercel</li>
-          <li>Auth, Server Actions, Zod validation</li>
-          <li>Tests + GitHub Actions CI</li>
-        </ul>
-      </section>
-
       <Link
-        href="/"
-        className="w-fit rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white transition hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+        href="/learn"
+        className="w-fit rounded-full bg-zinc-900 px-5 py-2 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
       >
-        ← Back to home
+        Open learning roadmap →
       </Link>
     </main>
   );

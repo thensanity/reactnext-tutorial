@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.github
+backend
+coverage
+*.md
+.env*
+!.env.example
+agent-transcripts
+.cursor

@@ -3,70 +3,212 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Learn | ReactNext Tutorial",
-  description: "Mid-level Next.js full-stack learning roadmap",
+  description: "Full-stack learning path: Next.js frontend + FastAPI backend",
 };
 
 const phases = [
   {
     phase: "1–8",
-    title: "Foundation (done)",
-    topics: ["useState & events", "Todo list", "Routing & layouts", "Server/client fetch", "Dynamic routes", "POST API", "Deploy"],
+    title: "Frontend foundation",
+    topics: ["useState & events", "Todo list", "Routing", "Client fetch patterns", "Dynamic routes"],
     status: "done" as const,
   },
   {
-    phase: "9",
-    title: "Database with Prisma",
-    topics: ["SQLite locally", "Schema & migrations", "CRUD with Prisma", "Data survives restarts"],
+    phase: "9–13",
+    title: "Earlier Next-only backend (historical)",
+    topics: ["In-app APIs / Server Actions", "Zod validation", "Cookie-style auth patterns", "Vitest + CI"],
     status: "done" as const,
-    href: "/quotes",
   },
   {
-    phase: "10",
-    title: "Validation with Zod",
-    topics: ["Shared client/server schemas", "Better error messages", "Type-safe API inputs"],
-    status: "done" as const,
-    href: "/quotes",
-  },
-  {
-    phase: "11",
-    title: "Server Actions",
-    topics: ["Replace POST fetch with forms", "revalidatePath / router.refresh", "Progressive enhancement"],
-    status: "done" as const,
-    href: "/quotes",
-  },
-  {
-    phase: "12",
-    title: "Authentication",
-    topics: ["Sign in flow", "Protected routes", "Middleware", "Only owners can delete"],
-    status: "done" as const,
-    href: "/login",
-  },
-  {
-    phase: "13",
-    title: "Testing & CI",
+    phase: "14",
+    title: "Python FastAPI backend",
     topics: [
-      "Vitest + React Testing Library",
-      "Unit tests for Counter, TodoList, Zod",
-      "GitHub Actions: lint → test → build",
+      "Separate backend folder",
+      "SQLAlchemy + SQLite",
+      "JWT auth (register/login)",
+      "Next.js fetch → FastAPI REST",
+      "CORS between :3000 and :8000",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "15",
+    title: "Edit quotes (FE + BE together)",
+    topics: [
+      "PATCH /api/quotes/{id} + ownership checks",
+      "Edit page at /quotes/[id]/edit",
+      "api.updateQuote in the Next.js client",
+      "pytest smoke tests for create/update/delete",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "16",
+    title: "Pagination (FE + BE together)",
+    topics: [
+      "GET /api/quotes?page=&limit= returns a page envelope",
+      "SQLAlchemy offset/limit + total count",
+      "Prev/Next controls on the Quotes page",
+      "pytest for multi-page lists",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "17",
+    title: "Search (FE + BE together)",
+    topics: [
+      "GET /api/quotes?q= filters text and author",
+      "SQLAlchemy ilike + OR filter",
+      "Search form on the Quotes page (works with pagination)",
+      "pytest for text/author matches",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "18",
+    title: "Consistent error envelopes",
+    topics: [
+      "Errors always return { error, fields?, code? }",
+      "FastAPI exception handlers (HTTP + validation)",
+      "api.ts ApiError parses the envelope",
+      "pytest for 401 / 404 / 422 shapes",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "19",
+    title: "Env-based config",
+    topics: [
+      "pydantic-settings: AUTH_SECRET, DATABASE_URL, CORS_ORIGINS",
+      "backend/.env.example + root .env.example",
+      "NEXT_PUBLIC_API_URL on the frontend",
+      "Health returns database kind (no secrets)",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "20",
+    title: "Alembic migrations + lifespan",
+    topics: [
+      "Alembic tracks schema changes as versioned scripts",
+      "alembic upgrade head / revision --autogenerate",
+      "FastAPI lifespan replaces deprecated on_event",
+      "FE stays the same — DB shape is a backend concern",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "21",
+    title: "My quotes filter (FE + BE)",
+    topics: [
+      "GET /api/quotes?mine=true requires JWT",
+      "Filters by quote.user_id == current user",
+      "Quotes page toggle: All vs My quotes",
+      "Works with search + pagination",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "22",
+    title: "Polish: sort",
+    topics: [
+      "GET /api/quotes?sort=id_asc|newest|author_asc|...",
+      "Server-side ORDER BY (not client sort)",
+      "Sort select on the Quotes page",
+      "Works with search, mine, and pagination",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "23",
+    title: "Polish: soft delete",
+    topics: [
+      "quotes.deleted_at column + Alembic migration",
+      "DELETE sets deleted_at instead of removing the row",
+      "List/get hide soft-deleted quotes (404)",
+      "FE Remove button — same API, safer data",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "24",
+    title: "Polish: loading & empty states",
+    topics: [
+      "Skeleton on first load vs keep-list refresh",
+      "Contextual empty states (search / mine / offline)",
+      "Error panel with Retry",
+      "aria-busy + aria-live for accessibility",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "25",
+    title: "Ops: logging + rate limits",
+    topics: [
+      "Request logging middleware (method, path, status, ms)",
+      "In-memory rate limit per IP (429 RATE_LIMITED)",
+      "RATE_LIMIT_PER_MINUTE / RATE_LIMIT_ENABLED env",
+      "Health endpoint exempt from rate limit",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "26",
+    title: "Ops: Docker Compose",
+    topics: [
+      "Dockerfile for FastAPI + Next.js standalone",
+      "docker compose up --build (web + api)",
+      "Browser uses localhost:8000 (not Docker DNS)",
+      "SQLite volume + alembic on container start",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "27",
+    title: "Prod: refresh tokens",
+    topics: [
+      "Short-lived access JWT + longer refresh JWT",
+      "POST /api/auth/refresh rotates both tokens",
+      "AuthProvider restores session via refresh on 401",
+      "Refresh tokens rejected as Bearer for /me",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "28",
+    title: "Prod: Postgres + deploy",
+    topics: [
+      "DATABASE_URL → Postgres (psycopg3)",
+      "docker compose --profile postgres",
+      "Deploy guide: Render / Railway / Fly (DEPLOY.md)",
+      "CORS_ORIGINS + NEXT_PUBLIC_API_URL for real hosts",
+    ],
+    status: "done" as const,
+  },
+  {
+    phase: "29",
+    title: "Quality: Vitest API mocks + Playwright",
+    topics: [
+      "api.test.ts mocks fetch (quotes, auth, errors)",
+      "Playwright smoke: home / learn / quotes+API",
+      "CI runs vitest, pytest, and e2e",
+      "npm test · npm run test:e2e",
     ],
     status: "current" as const,
+    href: "/quotes",
   },
 ];
 
-const interviewTopics = [
-  "Explain Server vs Client Components using your quotes page",
-  "Design schema: users own many quotes",
-  "Where do you validate — client, server, or both?",
-  "How would you protect POST /api/quotes?",
-  "Quote list is slow — how do you debug?",
-  "Server Action vs REST API — when to use which?",
-  "What do you test in a React component, and what do you leave to E2E?",
-];
-
-const phase13Commands = [
-  { label: "Run all tests once", command: "npm test" },
-  { label: "Watch mode while coding", command: "npm run test:watch" },
-  { label: "CI runs on push/PR", command: ".github/workflows/ci.yml" },
+const runCommands = [
+  { label: "Frontend", command: "npm run dev" },
+  { label: "Backend (venv first)", command: "cd backend && py -m venv .venv && .\\.venv\\Scripts\\Activate.ps1 && pip install -r requirements.txt" },
+  { label: "Migrate DB", command: "cd backend && alembic upgrade head" },
+  { label: "Backend server", command: "cd backend && uvicorn app.main:app --reload --port 8000" },
+  { label: "Docker SQLite", command: "docker compose up --build" },
+  { label: "FE unit tests", command: "npm test" },
+  { label: "E2E smoke", command: "npm run test:e2e" },
+  { label: "Backend tests", command: "cd backend && pytest" },
+  { label: "API docs", command: "http://localhost:8000/docs" },
 ];
 
 export default function LearnPage() {
@@ -74,52 +216,50 @@ export default function LearnPage() {
     <main className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-2xl flex-col gap-10 px-6 py-12">
       <div className="space-y-3">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Mid-level prep
+          Full-stack FE + BE
         </p>
         <h1 className="text-4xl font-bold text-zinc-900 dark:text-zinc-50">
-          Full-stack learning path
+          Next.js + FastAPI learning path
         </h1>
         <p className="text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-          You finished the basics. Phases 9–13 upgrade this project toward mid-level interview
-          expectations — one feature at a time.
+          Frontend is React/Next.js. Backend is Python FastAPI. They talk over HTTP JSON —
+          the classic full-stack split used in many jobs.
         </p>
       </div>
 
       <section className="space-y-4 rounded-2xl border border-zinc-900 bg-zinc-50 p-6 dark:border-zinc-100 dark:bg-zinc-900">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Phase 13 — current
+          Phase 29 — quality · current
         </p>
         <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-          Testing & CI
+          How the pieces connect
         </h2>
-        <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-          Tests live next to the code they cover. CI runs lint, tests, and build on every push so
-          broken code never ships unnoticed.
-        </p>
+        <pre className="overflow-x-auto rounded-xl bg-zinc-950 p-4 text-xs leading-6 text-zinc-100">
+{`npm test          → Vitest mocks fetch in api.test.ts
+npm run test:e2e  → Playwright starts FE+BE, smokes /quotes
+
+CI: lint + vitest + build + pytest + playwright
+
+Stretch path complete — keep shipping features.`}
+        </pre>
         <ul className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
-          {phase13Commands.map((item) => (
+          {runCommands.map((item) => (
             <li key={item.command}>
               <span className="font-medium">{item.label}:</span>{" "}
-              <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">
+              <code className="rounded bg-zinc-100 px-1.5 py-0.5 text-xs dark:bg-zinc-950">
                 {item.command}
               </code>
             </li>
           ))}
         </ul>
         <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-          Read:{" "}
-          <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">
-            Counter.test.tsx
-          </code>
-          ,{" "}
-          <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">
-            TodoList.test.tsx
-          </code>
-          ,{" "}
-          <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">
-            quote.test.ts
-          </code>
+          Read backend code in <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">backend/app/</code>{" "}
+          and frontend API client in{" "}
+          <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">src/lib/api.ts</code>.
         </p>
+        <Link href="/quotes" className="inline-block text-sm font-medium underline">
+          Open Quotes →
+        </Link>
       </section>
 
       <div className="space-y-4">
@@ -140,9 +280,7 @@ export default function LearnPage() {
                 className={`rounded-full px-3 py-1 text-xs font-medium uppercase tracking-wide ${
                   item.status === "done"
                     ? "bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300"
-                    : item.status === "current"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"
+                    : "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
                 }`}
               >
                 {item.status}
@@ -153,28 +291,9 @@ export default function LearnPage() {
                 <li key={topic}>• {topic}</li>
               ))}
             </ul>
-            {"href" in item && item.href && (
-              <Link
-                href={item.href}
-                className="mt-4 inline-block text-sm font-medium text-zinc-900 underline dark:text-zinc-100"
-              >
-                Go to Phase {item.phase} →
-              </Link>
-            )}
           </article>
         ))}
       </div>
-
-      <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
-        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-          Practice explaining these aloud
-        </h2>
-        <ol className="list-decimal space-y-2 pl-5 text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-          {interviewTopics.map((topic) => (
-            <li key={topic}>{topic}</li>
-          ))}
-        </ol>
-      </section>
     </main>
   );
 }

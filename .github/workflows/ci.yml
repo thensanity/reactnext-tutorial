@@ -19,25 +19,37 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Install frontend dependencies
         run: npm ci
-
-      - name: Generate Prisma Client
-        run: npx prisma generate
-        env:
-          DATABASE_URL: postgresql://user:pass@localhost:6543/ci?pgbouncer=true
-          DIRECT_URL: postgresql://user:pass@localhost:5432/ci
-          AUTH_SECRET: ci-test-secret-not-for-production
 
       - name: Lint
         run: npm run lint
 
-      - name: Test
+      - name: Unit tests (Vitest)
         run: npm test
 
-      - name: Build
-        run: npx prisma generate && next build
+      - name: Build frontend
+        run: npm run build
         env:
-          DATABASE_URL: postgresql://user:pass@localhost:6543/ci?pgbouncer=true
-          DIRECT_URL: postgresql://user:pass@localhost:5432/ci
-          AUTH_SECRET: ci-test-secret-not-for-production
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Backend tests (pytest)
+        run: pytest -q
+        working-directory: backend
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: E2E smoke (Playwright)
+        run: npm run test:e2e
+        env:
+          CI: true
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:8000

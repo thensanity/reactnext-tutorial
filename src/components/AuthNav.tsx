@@ -1,12 +1,15 @@
+"use client";
+
 import Link from "next/link";
-import { logoutAction } from "@/app/auth/actions";
-import type { SessionUser } from "@/lib/auth";
+import { useAuth } from "@/components/AuthProvider";
 
-type AuthNavProps = {
-  user: SessionUser | null;
-};
+export default function AuthNav() {
+  const { user, loading, logout } = useAuth();
 
-export default function AuthNav({ user }: AuthNavProps) {
+  if (loading) {
+    return <div className="h-9 w-24 animate-pulse rounded-full bg-zinc-200 dark:bg-zinc-800" />;
+  }
+
   if (!user) {
     return (
       <div className="flex items-center gap-2">
@@ -31,14 +34,13 @@ export default function AuthNav({ user }: AuthNavProps) {
       <span className="hidden text-sm text-zinc-600 sm:inline dark:text-zinc-400">
         Hi, {user.name}
       </span>
-      <form action={logoutAction}>
-        <button
-          type="submit"
-          className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
-        >
-          Logout
-        </button>
-      </form>
+      <button
+        type="button"
+        onClick={logout}
+        className="rounded-full border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+      >
+        Logout
+      </button>
     </div>
   );
 }
