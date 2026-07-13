@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 import AddQuoteForm from "@/components/AddQuoteForm";
 import QuoteList from "@/components/QuoteList";
 import QuoteListSkeleton from "@/components/QuoteListSkeleton";
@@ -62,15 +62,6 @@ export default function QuotesPageClient() {
   const [backendOk, setBackendOk] = useState(false);
   const hasLoadedOnce = useRef(false);
 
-  const qRef = useRef(q);
-  const mineRef = useRef(mine);
-  const sortRef = useRef(sort);
-  const tokenRef = useRef(token);
-  qRef.current = q;
-  mineRef.current = mine;
-  sortRef.current = sort;
-  tokenRef.current = token;
-
   async function loadPage(
     nextPage: number,
     search = q,
@@ -117,6 +108,31 @@ export default function QuotesPageClient() {
     }
   }
 
+  const onQuotesUpdated = useEffectEvent((isCancelled: () => boolean) => {
+    setRefreshing(true);
+    void fetchQuotesData(1, q, mine, sort, token)
+      .then((data) => {
+        if (isCancelled()) return;
+        setQuotes(data.quotes);
+        setPage(data.page);
+        setPages(data.pages);
+        setTotal(data.total);
+        setBackendOk(data.backendOk);
+        setError(null);
+      })
+      .catch(() => {
+        if (isCancelled()) return;
+        setError("Could not load quotes from FastAPI. Start the backend on port 8000.");
+        setQuotes([]);
+        setPages(0);
+        setTotal(0);
+        setBackendOk(false);
+      })
+      .finally(() => {
+        if (!isCancelled()) setRefreshing(false);
+      });
+  });
+
   useEffect(() => {
     let cancelled = false;
 
@@ -151,34 +167,7 @@ export default function QuotesPageClient() {
     void loadInitial();
 
     function handleQuotesUpdated() {
-      setRefreshing(true);
-      void fetchQuotesData(
-        1,
-        qRef.current,
-        mineRef.current,
-        sortRef.current,
-        tokenRef.current,
-      )
-        .then((data) => {
-          if (cancelled) return;
-          setQuotes(data.quotes);
-          setPage(data.page);
-          setPages(data.pages);
-          setTotal(data.total);
-          setBackendOk(data.backendOk);
-          setError(null);
-        })
-        .catch(() => {
-          if (cancelled) return;
-          setError("Could not load quotes from FastAPI. Start the backend on port 8000.");
-          setQuotes([]);
-          setPages(0);
-          setTotal(0);
-          setBackendOk(false);
-        })
-        .finally(() => {
-          if (!cancelled) setRefreshing(false);
-        });
+      onQuotesUpdated(() => cancelled);
     }
 
     window.addEventListener("quotes-updated", handleQuotesUpdated);
