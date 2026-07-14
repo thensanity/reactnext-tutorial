@@ -36,6 +36,8 @@ describe("api client", () => {
       text: "Hello",
       author: "Ada",
       userId: 9,
+      version: 1,
+      canEdit: false,
     });
     expect(page.total).toBe(1);
 
@@ -95,6 +97,30 @@ describe("api client", () => {
     expect(tokens.access_token).toBe("access");
     expect(tokens.refresh_token).toBe("refresh");
     expect(tokens.user.email).toBe("a@b.com");
+    expect(tokens.user.role).toBe("user");
+  });
+
+  it("maps can_edit and version from quote payloads", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse({
+        id: 3,
+        text: "Hi",
+        author: "Ada",
+        user_id: 1,
+        version: 4,
+        can_edit: true,
+      }),
+    );
+
+    const quote = await api.getQuote(3, "tok");
+    expect(quote).toEqual({
+      id: 3,
+      text: "Hi",
+      author: "Ada",
+      userId: 1,
+      version: 4,
+      canEdit: true,
+    });
   });
 
   it("posts refresh_token body to /api/auth/refresh", async () => {

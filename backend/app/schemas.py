@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 
 
@@ -5,6 +8,7 @@ class UserOut(BaseModel):
     id: int
     email: EmailStr
     name: str
+    role: Literal["user", "admin"] = "user"
 
     model_config = {"from_attributes": True}
 
@@ -36,6 +40,8 @@ class QuoteOut(BaseModel):
     text: str
     author: str
     user_id: int | None = None
+    version: int = 1
+    can_edit: bool = False
 
     model_config = {"from_attributes": True}
 
@@ -48,6 +54,8 @@ class QuoteCreate(BaseModel):
 class QuoteUpdate(BaseModel):
     text: str | None = Field(default=None, min_length=1, max_length=500)
     author: str | None = Field(default=None, min_length=1, max_length=100)
+    # Client must send the version it loaded; mismatch → 409
+    version: int = Field(ge=1, description="Expected quote version for optimistic locking")
 
 
 class QuotePage(BaseModel):
@@ -56,4 +64,3 @@ class QuotePage(BaseModel):
     limit: int
     total: int
     pages: int
-

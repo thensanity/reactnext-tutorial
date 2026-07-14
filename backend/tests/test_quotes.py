@@ -96,15 +96,22 @@ def test_create_update_delete_quote(client: TestClient):
     updated = client.patch(
         f"/api/quotes/{quote_id}",
         headers=headers,
-        json={"text": "Updated quote", "author": "Alice Edited"},
+        json={"text": "Updated quote", "author": "Alice Edited", "version": 1},
     )
     assert updated.status_code == 200
     assert updated.json()["text"] == "Updated quote"
     assert updated.json()["author"] == "Alice Edited"
+    assert updated.json()["version"] == 2
+    assert updated.json()["can_edit"] is True
 
     fetched = client.get(f"/api/quotes/{quote_id}")
     assert fetched.status_code == 200
     assert fetched.json()["text"] == "Updated quote"
+    assert fetched.json()["version"] == 2
+    assert fetched.json()["can_edit"] is False  # anonymous viewer
+
+    authed_get = client.get(f"/api/quotes/{quote_id}", headers=headers)
+    assert authed_get.json()["can_edit"] is True
 
     deleted = client.delete(f"/api/quotes/{quote_id}", headers=headers)
     assert deleted.status_code == 204
@@ -158,9 +165,76 @@ def test_cannot_edit_someone_elses_quote(client: TestClient):
     forbidden = client.patch(
         f"/api/quotes/{quote_id}",
         headers=bob,
-        json={"text": "Hacked"},
+        json={"text": "Hacked", "version": 1},
     )
     assert forbidden.status_code == 403
+    assert forbidden.json()["code"] == "FORBIDDEN"
+
+    bob_view = client.get(f"/api/quotes/{quote_id}", headers=bob)
+    assert bob_view.status_code == 200
+    assert bob_view.json()["can_edit"] is False
+
+
+def test_admin_can_modify_others_quote(client: TestClient, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("ADMIN_EMAILS", "admin@example.com")
+    get_settings.cache_clear()
+
+    alice = _auth_header(client, "alice-owned@example.com")
+    admin = _auth_header(client, "admin@example.com")
+
+    me = client.get("/api/auth/me", headers=admin)
+    assert me.status_code == 200
+    assert me.json()["role"] == "admin"
+
+    created = client.post(
+        "/api/quotes",
+        headers=alice,
+        json={"text": "Alice quote", "author": "Alice"},
+    )
+    quote_id = created.json()["id"]
+
+    admin_view = client.get(f"/api/quotes/{quote_id}", headers=admin)
+    assert admin_view.json()["can_edit"] is True
+
+    updated = client.patch(
+        f"/api/quotes/{quote_id}",
+        headers=admin,
+        json={"text": "Moderated", "version": 1},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["text"] == "Moderated"
+    assert updated.json()["version"] == 2
+
+    get_settings.cache_clear()
+
+
+def test_patch_version_conflict(client: TestClient):
+    headers = _auth_header(client, "conflict@example.com")
+    created = client.post(
+        "/api/quotes",
+        headers=headers,
+        json={"text": "v1 text", "author": "Alice"},
+    )
+    quote_id = created.json()["id"]
+    assert created.json()["version"] == 1
+
+    first = client.patch(
+        f"/api/quotes/{quote_id}",
+        headers=headers,
+        json={"text": "first win", "version": 1},
+    )
+    assert first.status_code == 200
+    assert first.json()["version"] == 2
+
+    stale = client.patch(
+        f"/api/quotes/{quote_id}",
+        headers=headers,
+        json={"text": "stale write", "version": 1},
+    )
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "VERSION_CONFLICT"
 
 
 def test_list_quotes_paginated(client: TestClient):

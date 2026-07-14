@@ -1,9 +1,12 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+export type ApiUserRole = "user" | "admin";
+
 export type ApiUser = {
   id: number;
   email: string;
   name: string;
+  role: ApiUserRole;
 };
 
 export type ApiQuote = {
@@ -11,6 +14,8 @@ export type ApiQuote = {
   text: string;
   author: string;
   userId: number | null;
+  version: number;
+  canEdit: boolean;
 };
 
 export type QuoteSort =
@@ -44,11 +49,20 @@ export type AuthTokens = {
   user: ApiUser;
 };
 
+type UserApiShape = {
+  id: number;
+  email: string;
+  name: string;
+  role?: ApiUserRole;
+};
+
 type QuoteApiShape = {
   id: number;
   text: string;
   author: string;
   user_id: number | null;
+  version?: number;
+  can_edit?: boolean;
 };
 
 type QuotePageApiShape = {
@@ -59,12 +73,23 @@ type QuotePageApiShape = {
   pages: number;
 };
 
+function mapUser(user: UserApiShape): ApiUser {
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    role: user.role === "admin" ? "admin" : "user",
+  };
+}
+
 function mapQuote(quote: QuoteApiShape): ApiQuote {
   return {
     id: quote.id,
     text: quote.text,
     author: quote.author,
     userId: quote.user_id,
+    version: quote.version ?? 1,
+    canEdit: Boolean(quote.can_edit),
   };
 }
 
@@ -149,25 +174,34 @@ async function request<T>(
 export const api = {
   health: () => request<{ status: string; backend: string }>("/api/health"),
 
-  register: (body: { name: string; email: string; password: string }) =>
-    request<AuthTokens>("/api/auth/register", {
+  register: async (body: { name: string; email: string; password: string }) => {
+    const tokens = await request<AuthTokens & { user: UserApiShape }>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    });
+    return { ...tokens, user: mapUser(tokens.user) };
+  },
 
-  login: (body: { email: string; password: string }) =>
-    request<AuthTokens>("/api/auth/login", {
+  login: async (body: { email: string; password: string }) => {
+    const tokens = await request<AuthTokens & { user: UserApiShape }>("/api/auth/login", {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    });
+    return { ...tokens, user: mapUser(tokens.user) };
+  },
 
-  refresh: (refreshToken: string) =>
-    request<AuthTokens>("/api/auth/refresh", {
+  refresh: async (refreshToken: string) => {
+    const tokens = await request<AuthTokens & { user: UserApiShape }>("/api/auth/refresh", {
       method: "POST",
       body: JSON.stringify({ refresh_token: refreshToken }),
-    }),
+    });
+    return { ...tokens, user: mapUser(tokens.user) };
+  },
 
-  me: (token: string) => request<ApiUser>("/api/auth/me", {}, token),
+  me: async (token: string) => {
+    const user = await request<UserApiShape>("/api/auth/me", {}, token);
+    return mapUser(user);
+  },
 
   listQuotes: async (
     opts: {
@@ -190,11 +224,8 @@ export const api = {
     if (term) params.set("q", term);
     if (opts.mine) params.set("mine", "true");
 
-    const data = await request<QuotePageApiShape>(
-      `/api/quotes?${params}`,
-      {},
-      opts.mine ? token : null,
-    );
+    // Always send token when present so can_edit reflects ownership/admin
+    const data = await request<QuotePageApiShape>(`/api/quotes?${params}`, {}, token);
     return {
       items: data.items.map(mapQuote),
       page: data.page,
@@ -204,8 +235,8 @@ export const api = {
     } satisfies ApiQuotePage;
   },
 
-  getQuote: async (id: number) => {
-    const quote = await request<QuoteApiShape>(`/api/quotes/${id}`);
+  getQuote: async (id: number, token?: string | null) => {
+    const quote = await request<QuoteApiShape>(`/api/quotes/${id}`, {}, token);
     return mapQuote(quote);
   },
 
@@ -220,7 +251,7 @@ export const api = {
 
   updateQuote: async (
     id: number,
-    body: { text?: string; author?: string },
+    body: { text?: string; author?: string; version: number },
     token: string,
   ) => {
     const quote = await request<QuoteApiShape>(

@@ -1,36 +1,98 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ReactNext Tutorial — Next.js + FastAPI
 
-## Getting Started
+Full-stack learning project: a **quotes app** with auth, CRUD, search, pagination, soft delete, roles, and optimistic locking. Frontend and backend are separate processes that talk over HTTP JSON.
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Browser (Next.js :3000)
+    │  fetch + Bearer JWT
+    ▼
+FastAPI (:8000)
+    │  SQLAlchemy
+    ▼
+SQLite (local) / Postgres (prod)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Layer | Language / runtime | Role |
+| --- | --- | --- |
+| **Frontend** | TypeScript, React 19, Next.js App Router | UI, client routing, forms, auth session in the browser |
+| **Backend** | Python 3, FastAPI, Uvicorn | REST API, JWT auth, AuthZ, business rules |
+| **Data** | SQLAlchemy + Alembic | Models and migrations (SQLite or Postgres) |
+| **Validation** | Zod (FE) · Pydantic (BE) | Request/form validation at each edge |
+| **Tests** | Vitest + Playwright (FE) · pytest (BE) | Unit, API, and smoke E2E |
+| **Ops** | Docker Compose, GitHub Actions | Local containers and CI |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Frontend (TypeScript / Next.js)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**How it works:** React client components call `src/lib/api.ts`, which `fetch`es the FastAPI base URL (`NEXT_PUBLIC_API_URL`). Access + refresh tokens live in `localStorage` via `AuthProvider`.
 
-## Learn More
+| Concern | Approach |
+| --- | --- |
+| UI | React components (`QuotesPageClient`, forms, skeletons) |
+| Routing | Next.js App Router (`/quotes`, `/quotes/[id]/edit`, `/learn`) |
+| API client | Typed `api.*` helpers; snake_case → camelCase mapping |
+| Auth UX | Login/register; silent refresh; hide Edit/Remove unless `can_edit` |
+| Client validation | Zod schemas before submit |
+| Testing | Vitest (mocked `fetch`) · Playwright smoke |
 
-To learn more about Next.js, take a look at the following resources:
+Start:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Backend (Python / FastAPI)
 
-## Deploy on Vercel
+**How it works:** FastAPI routers under `backend/app/routers/` expose `/api/auth/*` and `/api/quotes/*`. SQLAlchemy maps users/quotes; Alembic migrates schema. JWT access tokens authorize mutations; refresh tokens rotate on `/api/auth/refresh`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Concern | Approach |
+| --- | --- |
+| HTTP API | FastAPI + Pydantic request/response models |
+| AuthN | JWT access + refresh (`python-jose`), bcrypt passwords |
+| AuthZ | Owner or `role=admin` (`ADMIN_EMAILS`); server sets `can_edit` |
+| Concurrency | Quote `version` on PATCH → `409 VERSION_CONFLICT` if stale |
+| Soft delete | `deleted_at`; lists/gets ignore deleted rows |
+| Config | `pydantic-settings` + `backend/.env` |
+| Testing | pytest + TestClient |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Start:
+
+```bash
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1   # Windows
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+API docs: [http://localhost:8000/docs](http://localhost:8000/docs)
+
+## Notable product features
+
+- Pagination, search (`q`), sort, `mine=true`
+- Soft delete, rate limiting, request logging
+- Admin promotion via `ADMIN_EMAILS` in `backend/.env`
+- Threat notes: [`THREAT_MODEL.md`](./THREAT_MODEL.md)
+- Learning path UI: [`/learn`](http://localhost:3000/learn)
+- Deploy notes: [`DEPLOY.md`](./DEPLOY.md) · Docker: [`DOCKER.md`](./DOCKER.md)
+
+## Quick test commands
+
+```bash
+npm test                 # Vitest
+npm run test:e2e         # Playwright
+cd backend && pytest     # FastAPI tests
+npm run lint
+```
+
+## Env files (never commit secrets)
+
+- Frontend: `.env.local` ← copy from `.env.example` (`NEXT_PUBLIC_API_URL`)
+- Backend: `backend/.env` ← copy from `backend/.env.example` (`AUTH_SECRET`, `ADMIN_EMAILS`, …)
+
+## License / intent
+
+Personal full-stack tutorial repo for practicing mid → early-senior patterns (AuthZ, concurrency, threat modeling, FE/BE split).

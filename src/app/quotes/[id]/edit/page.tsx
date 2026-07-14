@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import EditQuoteForm from "@/components/EditQuoteForm";
+import { useAuth } from "@/components/AuthProvider";
 import { api, type ApiQuote } from "@/lib/api";
 
 export default function EditQuotePage() {
   const params = useParams<{ id: string }>();
+  const { token } = useAuth();
   const [quote, setQuote] = useState<ApiQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -24,7 +26,7 @@ export default function EditQuotePage() {
       }
 
       try {
-        const data = await api.getQuote(id);
+        const data = await api.getQuote(id, token);
         if (!cancelled) setQuote(data);
       } catch {
         if (!cancelled) setError("Quote not found (or FastAPI is not running).");
@@ -37,13 +39,13 @@ export default function EditQuotePage() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, token]);
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-2xl flex-col gap-8 px-6 py-12">
       <div className="space-y-2">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Phase 15 · Edit
+          Phase 30–31 · AuthZ + version
         </p>
         <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">Edit quote</h1>
       </div>

@@ -177,6 +177,13 @@ export default function QuotesPageClient() {
     };
   }, []);
 
+  // Re-fetch when auth appears/disappears so can_edit stays accurate
+  useEffect(() => {
+    if (!hasLoadedOnce.current) return;
+    void loadPage(page, q, mine, sort);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to auth changes
+  }, [token]);
+
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void loadPage(1, searchInput.trim(), mine, sort);

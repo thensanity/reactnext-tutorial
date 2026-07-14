@@ -194,8 +194,44 @@ const phases = [
       "CI runs vitest, pytest, and e2e",
       "npm test · npm run test:e2e",
     ],
-    status: "current" as const,
+    status: "done" as const,
     href: "/quotes",
+  },
+  {
+    phase: "30",
+    title: "AuthZ hardening (roles + can_edit)",
+    topics: [
+      "users.role (user|admin) via ADMIN_EMAILS",
+      "Server computes can_edit (owner or admin)",
+      "FE trusts can_edit for Edit/Remove UI — BE still enforces 403",
+      "IDOR tests + admin moderation path",
+    ],
+    status: "done" as const,
+    href: "/quotes",
+  },
+  {
+    phase: "31",
+    title: "Optimistic concurrency on PATCH",
+    topics: [
+      "quotes.version increments on each successful update",
+      "Client sends expected version; stale writes → 409 VERSION_CONFLICT",
+      "Edit form explains reload-on-conflict UX",
+      "pytest for conflict + version bump",
+    ],
+    status: "done" as const,
+    href: "/quotes",
+  },
+  {
+    phase: "32",
+    title: "Threat model one-pager",
+    topics: [
+      "Document assets, threats, and mitigations",
+      "Token storage tradeoffs (localStorage vs httpOnly)",
+      "AuthZ / IDOR / rate limits called out explicitly",
+      "See THREAT_MODEL.md",
+    ],
+    status: "current" as const,
+    href: "/learn",
   },
 ];
 
@@ -229,18 +265,17 @@ export default function LearnPage() {
 
       <section className="space-y-4 rounded-2xl border border-zinc-900 bg-zinc-50 p-6 dark:border-zinc-100 dark:bg-zinc-900">
         <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-          Phase 29 — quality · current
+          Phase 32 — threat model · current
         </p>
         <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
           How the pieces connect
         </h2>
         <pre className="overflow-x-auto rounded-xl bg-zinc-950 p-4 text-xs leading-6 text-zinc-100">
-{`npm test          → Vitest mocks fetch in api.test.ts
-npm run test:e2e  → Playwright starts FE+BE, smokes /quotes
+{`AuthZ: owner or ADMIN_EMAILS → can_edit / mutate
+PATCH: send version; mismatch → 409 VERSION_CONFLICT
+Read: THREAT_MODEL.md for interview-ready tradeoffs
 
-CI: lint + vitest + build + pytest + playwright
-
-Stretch path complete — keep shipping features.`}
+npm test · cd backend && pytest · npm run test:e2e`}
         </pre>
         <ul className="space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
           {runCommands.map((item) => (

@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.errors import raise_api_error
-from app.models import User
+from app.models import Quote, User
 
 ALGORITHM = "HS256"
 TokenKind = Literal["access", "refresh"]
@@ -109,3 +109,38 @@ def get_optional_user(
         return get_current_user(credentials, db)
     except HTTPException:
         return None
+
+
+def resolve_role_for_email(email: str) -> str:
+    if email.lower().strip() in get_settings().admin_email_set:
+        return "admin"
+    return "user"
+
+
+def sync_user_role(user: User, db: Session) -> User:
+    """Keep role aligned with ADMIN_EMAILS (promote/demote on login/register)."""
+    desired = resolve_role_for_email(user.email)
+    if user.role != desired:
+        user.role = desired
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+    return user
+
+
+def can_modify_quote(quote: Quote, user: User) -> bool:
+    """Owner or admin may mutate; orphan quotes (no owner) are admin-only."""
+    if user.is_admin:
+        return True
+    if quote.user_id is None:
+        return False
+    return quote.user_id == user.id
+
+
+def require_quote_write_access(quote: Quote, user: User) -> None:
+    if not can_modify_quote(quote, user):
+        raise_api_error(
+            403,
+            "You can only modify quotes you created.",
+            code="FORBIDDEN",
+        )

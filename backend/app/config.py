@@ -1,7 +1,12 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Always load backend/.env even if uvicorn is started from the repo root
+_BACKEND_DIR = Path(__file__).resolve().parent.parent
+_ENV_FILE = _BACKEND_DIR / ".env"
 
 
 def normalize_database_url(url: str) -> str:
@@ -17,7 +22,7 @@ class Settings(BaseSettings):
     """App config from environment / backend/.env (never commit secrets)."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -29,6 +34,8 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     rate_limit_enabled: bool = True
     rate_limit_per_minute: int = 120
+    # Comma-separated emails that receive role=admin on register/login
+    admin_emails: str = ""
 
     @field_validator("database_url")
     @classmethod
@@ -38,6 +45,14 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def admin_email_set(self) -> set[str]:
+        return {
+            email.strip().lower()
+            for email in self.admin_emails.split(",")
+            if email.strip()
+        }
 
     @property
     def database_kind(self) -> str:

@@ -8,7 +8,7 @@ import { api, type ApiQuote } from "@/lib/api";
 
 export default function QuoteDetailPage() {
   const params = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { token } = useAuth();
   const [quote, setQuote] = useState<ApiQuote | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -25,7 +25,7 @@ export default function QuoteDetailPage() {
       }
 
       try {
-        const data = await api.getQuote(id);
+        const data = await api.getQuote(id, token);
         if (!cancelled) setQuote(data);
       } catch {
         if (!cancelled) setError("Quote not found (or FastAPI is not running).");
@@ -38,7 +38,7 @@ export default function QuoteDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [params.id]);
+  }, [params.id, token]);
 
   return (
     <main className="mx-auto flex min-h-[calc(100vh-4.5rem)] max-w-2xl flex-col justify-center gap-8 px-6 py-12">
@@ -57,7 +57,7 @@ export default function QuoteDetailPage() {
             &ldquo;{quote.text}&rdquo;
           </p>
           <p className="text-sm font-medium text-zinc-500">— {quote.author}</p>
-          {user != null && quote.userId === user.id && (
+          {quote.canEdit && (
             <Link
               href={`/quotes/${quote.id}/edit`}
               className="inline-block text-sm font-medium text-zinc-700 underline dark:text-zinc-300"

@@ -17,7 +17,7 @@ export default function QuoteList({
   linkToDetail = true,
   onChanged,
 }: QuoteListProps) {
-  const { user, token } = useAuth();
+  const { token } = useAuth();
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,9 +41,8 @@ export default function QuoteList({
     <div className="space-y-4">
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <ul className="space-y-4">
-        {quotes.map((quote) => {
-          const isOwner =
-            user != null && quote.userId != null && quote.userId === user.id;
+        {        quotes.map((quote) => {
+          const canEdit = quote.canEdit;
 
           return (
             <li
@@ -72,7 +71,7 @@ export default function QuoteList({
                 </>
               )}
 
-              {isOwner && (
+              {canEdit && (
                 <div className="mt-4 flex flex-wrap gap-4">
                   <Link
                     href={`/quotes/${quote.id}/edit`}

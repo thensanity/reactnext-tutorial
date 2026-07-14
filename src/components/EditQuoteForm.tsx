@@ -19,8 +19,10 @@ export default function EditQuoteForm({ quote }: EditQuoteFormProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [version, setVersion] = useState(quote.version);
 
-  const canEdit = user != null && quote.userId != null && quote.userId === user.id;
+  // Prefer server-computed can_edit (covers owner + admin)
+  const canEdit = quote.canEdit;
 
   if (!user || !token) {
     return (
@@ -41,7 +43,7 @@ export default function EditQuoteForm({ quote }: EditQuoteFormProps) {
   if (!canEdit) {
     return (
       <p className="text-sm text-red-600 dark:text-red-400">
-        You can only edit quotes you created.
+        You can only edit quotes you created (admins can moderate any quote).
       </p>
     );
   }
@@ -65,15 +67,26 @@ export default function EditQuoteForm({ quote }: EditQuoteFormProps) {
     }
 
     try {
-      await api.updateQuote(quote.id, parsed.data, token!);
+      const updated = await api.updateQuote(
+        quote.id,
+        { ...parsed.data, version },
+        token!,
+      );
+      setVersion(updated.version);
       setMessage("Quote updated via FastAPI!");
       window.dispatchEvent(new Event("quotes-updated"));
       router.push(`/quotes/${quote.id}`);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiError) {
-        setError(err.message);
-        setFieldErrors(err.fields);
+        if (err.code === "VERSION_CONFLICT" || err.status === 409) {
+          setError(
+            "This quote changed since you opened it. Reload the page and try again.",
+          );
+        } else {
+          setError(err.message);
+          setFieldErrors(err.fields);
+        }
       } else {
         setError("Could not reach FastAPI. Start the backend on port 8000.");
       }
@@ -85,14 +98,15 @@ export default function EditQuoteForm({ quote }: EditQuoteFormProps) {
   return (
     <section className="space-y-4 rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
       <p className="text-sm font-medium uppercase tracking-wide text-zinc-500">
-        Phase 15: PATCH quote
+        Phase 30–31: AuthZ + optimistic lock
       </p>
       <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-400">
-        This form sends{" "}
+        Saves with{" "}
         <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">
           PATCH /api/quotes/{quote.id}
         </code>{" "}
-        with your JWT. Only the owner can update.
+        and expected <code className="rounded bg-zinc-100 px-1.5 py-0.5 dark:bg-zinc-950">version {version}</code>.
+        Server enforces ownership (or admin) and rejects stale versions with 409.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>

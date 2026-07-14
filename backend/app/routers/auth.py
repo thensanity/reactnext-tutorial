@@ -6,6 +6,8 @@ from app.auth import (
     decode_token,
     get_current_user,
     hash_password,
+    resolve_role_for_email,
+    sync_user_role,
     verify_password,
 )
 from app.database import get_db
@@ -47,7 +49,12 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)):
             code="EMAIL_TAKEN",
         )
 
-    user = User(email=email, name=name, password_hash=hash_password(payload.password))
+    user = User(
+        email=email,
+        name=name,
+        password_hash=hash_password(payload.password),
+        role=resolve_role_for_email(email),
+    )
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -63,6 +70,7 @@ def login(payload: LoginIn, db: Session = Depends(get_db)):
     if user is None or not verify_password(payload.password, user.password_hash):
         raise_api_error(401, "Invalid email or password.", code="INVALID_CREDENTIALS")
 
+    user = sync_user_role(user, db)
     return _token_response(user)
 
 
@@ -79,10 +87,13 @@ def refresh(payload: RefreshIn, db: Session = Depends(get_db)):
     if user is None:
         raise_api_error(401, "User not found", code="USER_NOT_FOUND")
 
+    user = sync_user_role(user, db)
     # Rotate both tokens on refresh (common production pattern)
     return _token_response(user)
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: User = Depends(get_current_user)):
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    # Promote/demote when ADMIN_EMAILS changes without forcing a re-login
+    user = sync_user_role(user, db)
     return UserOut.model_validate(user)

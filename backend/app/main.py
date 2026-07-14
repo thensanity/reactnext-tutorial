@@ -33,8 +33,13 @@ def seed_quotes() -> None:
     try:
         if db.query(Quote).filter(Quote.deleted_at.is_(None)).count() == 0:
             for text, author in SEED_QUOTES:
-                db.add(Quote(text=text, author=author, user_id=None))
+                db.add(Quote(text=text, author=author, user_id=None, version=1))
             db.commit()
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "seed_quotes skipped — run `alembic upgrade head` if the schema is behind"
+        )
+        db.rollback()
     finally:
         db.close()
 

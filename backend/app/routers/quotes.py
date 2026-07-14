@@ -6,7 +6,12 @@ from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_user, get_optional_user
+from app.auth import (
+    can_modify_quote,
+    get_current_user,
+    get_optional_user,
+    require_quote_write_access,
+)
 from app.database import get_db
 from app.errors import raise_api_error
 from app.models import Quote, User
@@ -26,17 +31,15 @@ SORT_COLUMNS = {
 }
 
 
-def _quote_out(quote: Quote) -> QuoteOut:
-    return QuoteOut(id=quote.id, text=quote.text, author=quote.author, user_id=quote.user_id)
-
-
-def _require_owner(quote: Quote, user: User) -> None:
-    if quote.user_id != user.id:
-        raise_api_error(
-            403,
-            "You can only modify quotes you created.",
-            code="FORBIDDEN",
-        )
+def _quote_out(quote: Quote, viewer: User | None = None) -> QuoteOut:
+    return QuoteOut(
+        id=quote.id,
+        text=quote.text,
+        author=quote.author,
+        user_id=quote.user_id,
+        version=quote.version,
+        can_edit=bool(viewer and can_modify_quote(quote, viewer)),
+    )
 
 
 def _get_active_quote(db: Session, quote_id: int) -> Quote:
@@ -86,7 +89,7 @@ def list_quotes(
     )
 
     return QuotePage(
-        items=[_quote_out(quote) for quote in quotes],
+        items=[_quote_out(quote, user) for quote in quotes],
         page=page,
         limit=limit,
         total=total,
@@ -95,8 +98,12 @@ def list_quotes(
 
 
 @router.get("/{quote_id}", response_model=QuoteOut)
-def get_quote(quote_id: int, db: Session = Depends(get_db)):
-    return _quote_out(_get_active_quote(db, quote_id))
+def get_quote(
+    quote_id: int,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+):
+    return _quote_out(_get_active_quote(db, quote_id), user)
 
 
 @router.post("", response_model=QuoteOut, status_code=status.HTTP_201_CREATED)
@@ -115,11 +122,11 @@ def create_quote(
         }
         raise_api_error(400, "Validation failed.", fields=fields, code="VALIDATION_ERROR")
 
-    quote = Quote(text=text, author=author, user_id=user.id)
+    quote = Quote(text=text, author=author, user_id=user.id, version=1)
     db.add(quote)
     db.commit()
     db.refresh(quote)
-    return _quote_out(quote)
+    return _quote_out(quote, user)
 
 
 @router.patch("/{quote_id}", response_model=QuoteOut)
@@ -130,10 +137,18 @@ def update_quote(
     user: User = Depends(get_current_user),
 ):
     quote = _get_active_quote(db, quote_id)
-    _require_owner(quote, user)
+    require_quote_write_access(quote, user)
 
     if payload.text is None and payload.author is None:
         raise_api_error(400, "Provide text and/or author to update.", code="VALIDATION_ERROR")
+
+    if payload.version != quote.version:
+        raise_api_error(
+            409,
+            "Quote was modified by someone else. Reload and try again.",
+            code="VERSION_CONFLICT",
+            fields={"version": f"Expected version {quote.version}."},
+        )
 
     fields: dict[str, str] = {}
 
@@ -154,9 +169,11 @@ def update_quote(
     if fields:
         raise_api_error(400, "Validation failed.", fields=fields, code="VALIDATION_ERROR")
 
+    quote.version += 1
+    quote.updated_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(quote)
-    return _quote_out(quote)
+    return _quote_out(quote, user)
 
 
 @router.delete("/{quote_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -166,7 +183,7 @@ def delete_quote(
     user: User = Depends(get_current_user),
 ):
     quote = _get_active_quote(db, quote_id)
-    _require_owner(quote, user)
+    require_quote_write_access(quote, user)
 
     quote.deleted_at = datetime.now(timezone.utc)
     db.commit()
